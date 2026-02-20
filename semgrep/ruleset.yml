@@ -1,0 +1,297 @@
+rules:
+  # CWE-787 / CWE-120 / CWE-119 / CWE-125 / CWE-122: Out-of-bounds / buffer overflow
+  - id: c-unsafe-gets
+    pattern: gets($BUF)
+    message: "Use of gets() is unsafe and can cause buffer overflow."
+    severity: ERROR
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-787"
+      category: "memory-safety"
+
+  - id: c-unsafe-strcpy
+    pattern: strcpy($DST, $SRC)
+    message: "Use of strcpy() is unsafe and can cause buffer overflow."
+    severity: ERROR
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-787"
+      category: "memory-safety"
+
+  - id: c-unsafe-strcat
+    pattern: strcat($DST, $SRC)
+    message: "Use of strcat() is unsafe and can cause buffer overflow."
+    severity: ERROR
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-787"
+      category: "memory-safety"
+
+  - id: c-unsafe-sprintf
+    pattern: sprintf($BUF, ...)
+    message: "Use of sprintf() is unsafe and can cause buffer overflow."
+    severity: ERROR
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-787"
+      category: "memory-safety"
+
+  - id: c-unsafe-vsprintf
+    pattern: vsprintf($BUF, ...)
+    message: "Use of vsprintf() is unsafe and can cause buffer overflow."
+    severity: ERROR
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-787"
+      category: "memory-safety"
+
+  - id: c-unsafe-scanf
+    pattern-either:
+      - pattern: scanf("%s", $BUF)
+      - pattern: fscanf($F, "%s", $BUF)
+      - pattern: sscanf($SRC, "%s", $BUF)
+    message: "Unbounded %s in scanf/fscanf/sscanf can cause buffer overflow."
+    severity: WARNING
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-787"
+      category: "memory-safety"
+
+  - id: c-unsafe-memcpy
+    pattern: memcpy($DST, $SRC, $LEN)
+    message: "Memcpy requires bounds checks to avoid out-of-bounds write."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-119"
+      category: "memory-safety"
+
+  - id: c-unsafe-memmove
+    pattern: memmove($DST, $SRC, $LEN)
+    message: "Memmove requires bounds checks to avoid out-of-bounds write."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-119"
+      category: "memory-safety"
+
+  - id: c-unsafe-strncpy
+    pattern: strncpy($DST, $SRC, $LEN)
+    message: "Strncpy can cause truncation or missing null terminator if not handled correctly."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-120"
+      category: "memory-safety"
+
+  - id: c-malloc-no-free
+    pattern: |
+      $PTR = malloc(...);
+      ...
+    pattern-not: |
+      $PTR = malloc(...);
+      ...
+      free($PTR);
+    message: "Potential memory leak: allocated memory not freed in this scope."
+    severity: WARNING
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-401"
+      category: "resource-lifetime"
+
+  - id: c-use-after-free
+    pattern-either:
+      - pattern: |
+          free($PTR);
+          ...
+          $PTR->$FIELD
+      - pattern: |
+          free($PTR);
+          ...
+          $PTR[$IDX]
+      - pattern: |
+          free($PTR);
+          ...
+          *$PTR
+    message: "Potential use-after-free."
+    severity: ERROR
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-416"
+      category: "resource-lifetime"
+
+  - id: c-double-free
+    pattern: |
+      free($PTR);
+      ...
+      free($PTR);
+    message: "Potential double free."
+    severity: ERROR
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-415"
+      category: "resource-lifetime"
+
+  # CWE-22 / CWE-59 / CWE-61: Path traversal / symlink / link following (heuristic)
+  - id: c-path-traversal-open
+    pattern: open($P, ...)
+    message: "Potential path traversal if path is user-controlled."
+    severity: WARNING
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-22"
+      category: "path-traversal"
+
+  - id: c-path-traversal-fopen
+    pattern: fopen($P, $M)
+    message: "Potential path traversal if path is user-controlled."
+    severity: WARNING
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-22"
+      category: "path-traversal"
+
+  - id: c-symlink-use
+    pattern-either:
+      - pattern: symlink($SRC, $DST)
+      - pattern: link($SRC, $DST)
+    message: "Potential link/symlink handling issue."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-59"
+      category: "path-traversal"
+
+  - id: c-follow-symlink-open
+    pattern: open($P, ...)
+    message: "Potential link-following issue if O_NOFOLLOW is not used."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-61"
+      category: "path-traversal"
+
+  # CWE-681: Numeric conversion
+  - id: c-int-truncation
+    pattern: int $X = $Y;
+    message: "Potential numeric truncation; ensure ranges are validated."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-681"
+      category: "numeric-conversion"
+
+  - id: c-float-to-int
+    pattern: $X = (int)$Y;
+    message: "Potential loss of precision in float-to-int conversion."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-681"
+      category: "numeric-conversion"
+
+  # CWE-94: Code injection (heuristic)
+  - id: c-system-call
+    pattern-either:
+      - pattern: system($CMD)
+      - pattern: popen($CMD, ...)
+      - pattern: execlp($CMD, ...)
+      - pattern: execvp($CMD, ...)
+    message: "Potential command execution with attacker-controlled input."
+    severity: WARNING
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-94"
+      category: "code-injection"
+
+  # CWE-200: Information exposure (heuristic)
+  - id: c-print-secret
+    pattern-either:
+      - pattern: printf($FMT, $VAR)
+      - pattern: fprintf($F, $FMT, $VAR)
+    metavariable-regex:
+      metavariable: $VAR
+      regex: (?i).*(password|secret|token|key).* 
+    message: "Potential exposure of sensitive data."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-200"
+      category: "info-exposure"
+
+  # CWE-362 / CWE-667: Concurrency (heuristic)
+  - id: c-mutex-lock-no-unlock
+    pattern: |
+      pthread_mutex_lock($M);
+      ...
+    pattern-not: |
+      pthread_mutex_lock($M);
+      ...
+      pthread_mutex_unlock($M);
+    message: "Potential missing mutex unlock."
+    severity: WARNING
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-667"
+      category: "concurrency"
+
+  - id: c-thread-create-no-join
+    pattern: pthread_create($T, $A, $F, $ARG)
+    message: "Thread created without join may lead to concurrency issues if not managed."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-362"
+      category: "concurrency"
+
+  # CWE-400 / CWE-770: Resource exhaustion (heuristic)
+  - id: c-malloc-in-loop
+    pattern: |
+      while ($COND) {
+        ...
+        malloc(...)
+        ...
+      }
+    message: "Potential resource exhaustion: allocation inside loop without limit."
+    severity: WARNING
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-400"
+      category: "resource-exhaustion"
+
+  - id: c-open-in-loop
+    pattern: |
+      while ($COND) {
+        ...
+        open(...)
+        ...
+      }
+    message: "Potential resource exhaustion: open in loop without limit."
+    severity: WARNING
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-770"
+      category: "resource-exhaustion"
+
+  # CWE-732: Incorrect permission assignment
+  - id: c-chmod-0777
+    pattern: chmod($PATH, 0777)
+    message: "Overly permissive file permissions (0777)."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-732"
+      category: "permissions"
+
+  # CWE-908: Use of uninitialized resource (heuristic)
+  - id: c-use-uninitialized
+    pattern: $X = $Y
+    metavariable-regex:
+      metavariable: $Y
+      regex: (?i).*(uninitialized|undef).* 
+    message: "Potential use of uninitialized data."
+    severity: INFO
+    languages: [c, cpp]
+    metadata:
+      cwe: "CWE-908"
+      category: "uninitialized"
